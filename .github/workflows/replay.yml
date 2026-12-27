@@ -1,0 +1,43 @@
+name: Replay
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      LEAN_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Check manuscript files
+        run: sha256sum --check paper/SHA256SUMS
+      - name: Finite checks (Python 3.12)
+        run: |
+          python3.12 --version
+          ulimit -v 524288
+          timeout 45s python3.12 -B verify_word_lattice.py
+          timeout 45s python3.12 -B verify_growth.py
+      - name: Install pinned Lean via elan
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o elan.tar.gz https://github.com/leanprover/elan/releases/download/v4.5.0/elan-x86_64-unknown-linux-gnu.tar.gz
+          echo "797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4  elan.tar.gz" | sha256sum --check
+          tar -xzf elan.tar.gz elan-init
+          ./elan-init -y --default-toolchain none --no-modify-path
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Fetch dependencies and corresponding Mathlib cache
+        run: |
+          lean --version
+          lake exe cache get $(awk '/^import Mathlib\./ {print $2}' WordLattice/*.lean | sort -u)
+      - name: Build default target
+        run: lake build
+      - name: Replay project modules in the kernel
+        run: lake env leanchecker --verbose WordLattice
+      - name: Audit every theorem and check the coverage map
+        run: python3.12 -B scripts/audit.py

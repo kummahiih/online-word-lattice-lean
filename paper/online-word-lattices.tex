@@ -1,0 +1,281 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=28mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb,amsthm,booktabs,xcolor,hyperref}
+\definecolor{ink}{HTML}{13547A}
+\hypersetup{pdftitle={Online lattice geometry of words: Level-two Simon congruence, roots and exact invariants},pdfauthor={Pauli Rikula},colorlinks=true,urlcolor=ink,linkcolor=ink,citecolor=ink}
+\ifdefined\pdftrailerid\pdftrailerid{}\fi
+\ifdefined\pdfinfoomitdate\pdfinfoomitdate=1\fi
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\sqmin}{\lambda_1^2}
+\newcommand{\none}{\mathsf{none}}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\setlength{\emergencystretch}{1em}
+\raggedbottom
+\title{Online lattice geometry of words:\\Level-two Simon congruence, roots and exact invariants}
+\author{Pauli Rikula\\Independent researcher}
+\date{Candidate for certXiv v3 \enspace$\cdot$\enspace 27 December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+Appending a letter can add a whole column of scattered pairs to a word relation. For the integral Gram \(G=I+MM^T\) of its binary incidence matrix, the change has a much smaller description. In a unimodular difference basis, it edits at most two diagonal entries of a tridiagonal matrix. A tree of ordered transfer products uses this rule to maintain the determinant in amortized \(O(\log(m+1))\) arithmetic operations at observed rank \(m\), assuming expected constant-time dictionary access. The squared first minimum needs only a membership test. It is one precisely when the last letter is new and two otherwise. We classify the norm-two roots and recover level-two Simon congruence from support and two named Grams. A Lean~4 proof relates the streaming fold to the position-defined Gram and a shortest-vector witness at every nonempty prefix. Independent Python tests exercise a separate implementation.
+\end{abstract}
+
+\noindent\textbf{Version note.}
+This candidate follows \href{https://certxiv.org/abs/certxiv:2612.00054v2}{certXiv:2612.00054v2}, whose PDF is also \href{https://doi.org/10.5281/zenodo.24988676}{Zenodo preprint v3} (8 December 2026). It addresses the \href{https://certxiv.org/api/v1/papers/certxiv:2612.00054v2}{public review} of the journal article. The \href{https://doi.org/10.5281/zenodo.24938393}{Zenodo series DOI} and its version DOIs refer to historical deposits. This candidate has no new DOI or certification.
+
+\section{Motivation and scope}
+A streaming algorithm sees one symbol at a time. Can it answer geometric questions about all the scattered pairs seen so far without retaining the word? Ukkonen's online suffix-tree construction \cite{ukkonen} motivates the incremental viewpoint. Here the two positions of a pair may be arbitrarily far apart. Gawrychowski et al. \cite{simon} find the largest Simon congruence level for distinct words in linear time over a suitable integer alphabet or a linearly sortable one. We fix the level at two and maintain two scalars for a single word.
+
+Khiar et al. \cite{minmax} study bidiagonal factorizations and accurate numerical computations with min and max matrices. Here a difference basis preserves integral coordinates for a regularized min matrix.
+
+The central step is the reduction of one symbol append to at most two edits, even when many incidences change. The continuant and the balanced product tree are standard tools. We make no priority claim for these techniques or for the specialized reduction. All lattice claims below concern this particular regularized word relation.
+
+\newpage
+\section{The word lattice}
+Let \(w=a_1\cdots a_n\) have observed support \(S\) of size \(m\). Set \(M_{ab}=1\) if there are positions \(i<j\) with \(a_i=a\) and \(a_j=b\), and set it to zero otherwise. A loop requires two occurrences. On \(S\) the criterion is equivalent to the first occurrence of \(a\) preceding the last occurrence of \(b\). Order both copies of \(S\) by first occurrence and let \(r(b)\) count the distinct letters that occur strictly before the last \(b\). Column \(b\) is then the indicator \(u_{r(b)}\) of the first \(r(b)\) rows, with \(u_0=0\). The outgoing degrees satisfy
+\[
+ d_i=\#\{b\in S:r(b)\ge i\},\qquad d_1\ge\cdots\ge d_m.
+\]
+Let \(L(w)\) be the integral lattice with basis the rows of \([I_m\mid M]\). Since the row neighborhoods are nested, the common neighbors of two rows form the smaller neighborhood. The Gram and its entries are therefore
+\[
+ G=I_m+MM^T=I_m+\sum_{b\in S}u_{r(b)}u_{r(b)}^T,\qquad
+ G_{ij}=\delta_{ij}+\min(d_i,d_j).
+\]
+The term \(I_m\) makes \(G\) positive definite. The empty lattice has determinant one and no nonzero vector. For \(m>0\) write \(\sqmin(w)\) for the least \(x^TGx\) over nonzero \(x\in\Z^m\).
+
+\begin{lemma}\label{lem:energy}
+Put \(d_{m+1}=0\), \(g_i=d_i-d_{i+1}\) and \(p_i=\sum_{j=1}^i x_j\).
+Then
+\[
+ x^TGx=\sum_{i=1}^m x_i^2+\sum_{i=1}^m g_i p_i^2.
+\]
+Let \(B\) have rows \(b_i=e_i-e_{i+1}\) for \(i<m\) and \(b_m=e_m\). This is a unimodular change of basis. The matrix \(H=BGB^T\) has adjacent entries \(-1\), all more distant entries zero, and diagonal
+\[
+ h_i=2+d_i-d_{i+1}\quad(i<m),\qquad h_m=1+d_m.
+\]
+\end{lemma}
+\begin{proof}
+Exactly \(g_i\) columns have height \(i\). Each contributes \(p_i^2\) to the energy. The matrix \(B\) is upper unitriangular with inverse \((\mathbf1_{i\le j})_{ij}\), so \(\det H=\det G\). In the new coordinates \(x=B^Ty\) one has \(x_i=y_i-y_{i-1}\), \(y_0=0\), and \(p_i=y_i\). Expanding the differences gives the asserted bands. Equivalently, \(Bu_i=e_i\) for \(i>0\), so each positive-height column contributes to exactly one diagonal entry.
+\end{proof}
+\begin{theorem}\label{thm:min}
+For \(m>0\), \(\sqmin(w)=\min_{1\le i\le m}h_i\).
+\end{theorem}
+\begin{proof}
+Take nonzero integral \(x\). If \(p_m\ne0\), its energy is at least \(1+d_m\). If \(p_m=0\), at least two coordinates are nonzero and some \(p_i\ne0\) for \(i<m\). The energy is then at least \(2+g_i\). Each \(b_i\) has squared norm \(h_i\), giving attainment. In rank one the second case is impossible and the two signs of \(e_1\) attain \(1+d_1\).
+\end{proof}
+
+\newpage
+\begin{theorem}\label{thm:roots}
+The vectors of squared norm two are exactly
+\[
+ \{\pm e_i:d_i=1\}\ \cup\
+ \{\pm(e_i-e_j):i<j,\ d_i=d_j\}.
+\]
+\end{theorem}
+\begin{proof}
+Since \(G\succeq I_m\), only one or two signed unit coordinates are possible. Up to overall sign, a unit has squared norm \(1+d_i\), a difference has \(2+|d_i-d_j|\), and a sum has \(2+d_i+d_j+2\min(d_i,d_j)\). A sum would need two zero degrees. Every row before the final one has a later distinct first occurrence, hence positive degree. The same formulas verify every listed root.
+\end{proof}
+
+\paragraph{Root blocks.}
+For a degree \(k\ge2\) occurring \(t\) times, choose one index \(j\) of that degree. The \(t-1\) differences \(e_i-e_j\) with \(i\ne j\) in the block are independent and generate all its roots. Their Gram is \(I_{t-1}+\mathbf1\mathbf1^T\), the type \(A_{t-1}\) Gram in the basis of differences from a common coordinate. In the degree-one block the \(t\) units generate all the roots and have Gram \(I_t+\mathbf1\mathbf1^T\), giving \(A_t\). The zero block contributes none. Distinct blocks have constant cross-entries and at least one of the two generating families consists of differences. Their integral spans are orthogonal.
+
+\section{A classical reconstruction applied to Simon congruence}
+Two words are level-two Simon congruent if they have the same scattered subwords of length at most two. The empty subsequence is automatic, length one gives \(S\), and length two gives \(M\). Nested rows exclude both \(2\times2\) permutation patterns. Reconstruction from the labeled margins is an instance of the classical lonesum property of Ferrers matrices \cite{ryser}.
+
+On a common named frame extend \(M\) by zero rows and columns for absent labels. Write \(d(a),c(a)\) for its named out- and indegrees. In particular \(c(a)=r(a)\) on \(S\). Set
+\[
+ G_{\rm out}=I+MM^T,\qquad G_{\rm in}=I+M^TM.
+\]
+Each dot product only needs the finite support. Reversing the word transposes \(M\).
+
+\begin{theorem}\label{thm:named}
+Level-two Simon congruence is equivalent to equality of support and both named Grams. It is also equivalent to equality of the dictionaries \(a\mapsto(d(a),c(a))\), including their domains \(S\).
+\end{theorem}
+\begin{proof}
+Congruence gives the same Grams, whose diagonals minus one give the degrees. To recover the relation, put \(U_a=\{x\in S:d(x)\ge d(a)\}\). Nested neighborhoods imply inclusion in degree order and equality at every tie. For \(a,b\in S\),
+\[
+ M_{ab}=1 \quad\Longleftrightarrow\quad |U_a|\le c(b).
+\]
+Indeed, if \(a\) reaches \(b\), so does all of \(U_a\). Otherwise only rows of strictly larger degree could reach \(b\), and \(a\in U_a\) is missing. This also proves independence of tie order.
+\end{proof}
+
+\newpage
+\paragraph{Why the data matter.}
+In frame \((a,b)\), the words \(\mathtt{abb}\) and \(\mathtt{baa}\) have the same outgoing Gram \(\left(\begin{smallmatrix}2&1\\1&2\end{smallmatrix}\right)\), but incoming Grams \(\mathrm{diag}(1,3)\) and \(\mathrm{diag}(3,1)\). Their loops differ. Reversing the words gives an incoming collision. The empty word and \(\mathtt a\) have identical paired Grams on frame \((a)\) and different supports. Relabeling \(a\leftrightarrow b\) identifies the paired Grams of \(\mathtt{ab}\) and \(\mathtt{ba}\), which have different named pairs. Finally, \(\mathtt{abab}\) and \(\mathtt{baba}\) agree through level two, but only the first contains \(\mathtt{aab}\) as a subsequence.
+
+\paragraph{Computing the dictionaries.}
+In a forward scan, overwrite \(c(a)\) at each \(a\) with the number of distinct preceding letters. A backward scan similarly gives \(d(a)\). With two-way access to the word and expected constant-time hashing, these scans take expected \(O(n)\) time and \(O(m)\) auxiliary cells. Lean verifies the two scans using the word and its reversal. Materializing that reversal can require \(O(n)\) extra cells. The Python implementation \code{degree_signature} \cite{signaturecode} first constructs a tuple, which can require \(O(n)\) further cells.
+
+\section{Online update theorem}
+Only one column needs a new height. When appending \(a\), write \(m\) for the \emph{old} rank, even if the alphabet grows. The update stores \(m\) under \(a\).
+
+\begin{theorem}\label{thm:append}
+For an old letter \(a\) of height \(r\), the new degrees are \(d'_i=d_i+\mathbf1_{i>r}\). For every append the following list gives all edits to the diagonal.
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Condition & Edits\\
+\midrule
+Old, \(r=0\) & Increase \(h_m\) by one\\
+Old, \(0<r<m\) & Decrease \(h_r\) by one and increase \(h_m\) by one\\
+Old, \(r=m\) & None\\
+New, \(m>0\) & Increase \(h_m\) by two and append one\\
+New, \(m=0\) & Append one\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{theorem}
+\begin{proof}
+The new final position forms a pair with every old label as first component, and adds no other pairs. All old heights except possibly \(r(a)\) stay fixed. For an old letter the column changes from \(u_r\) to \(u_m\), so exactly the rows after \(r\) gain an edge. By Lemma~\ref{lem:energy}, this moves one diagonal contribution from \(r\) to \(m\), omitting the subtraction at zero and cancelling both changes at \(r=m\).
+
+For a new letter, old columns gain a zero row. The new column has height \(m\) because the new position cannot pair with itself. For \(m>0\) this contributes one to \(h_m\), and the previous terminal basis vector becomes a difference, adding another one. The new terminal row has degree zero. These rules also start the induction from empty support with no stored heights and no diagonal.
+\end{proof}
+
+For instance, after \(\mathtt{abc}\) the heights of \(a,b,c\) are \(0,1,2\). Appending \(a\) changes all three row degrees but edits only \(h_3\). Immediately repeating \(a\) again changes nothing. In contrast, appending \(b\) to \(\mathtt{abca}\) moves a column from height one to three, requiring both edits.
+
+\newpage
+The public review of certXiv v2 (\code{rev-e7aea929d0f0}) suggested separating the minimum from the determinant. The following consequence uses the total number of columns.
+\begin{corollary}[Last-letter rule]\label{cor:last}
+For every word \(w\) and letter \(a\),
+\[
+ \sqmin(wa)=
+ \begin{cases}
+  1 & a\notin\supp(w),\\
+  2 & a\in\supp(w).
+ \end{cases}
+\]
+\end{corollary}
+\begin{proof}
+Use \(m,d,g,h\) for the data \emph{after} the append. A new letter gives \(d_m=0\) and \(h_m=1\). On a repeat the updated column has height \(m\), so \(d_m\ge1\) and every \(h_i\ge2\). If \(d_m=1\), the terminal vector attains two. Otherwise, since \(\sum_i g_i=d_1\le m\) counts positive-height columns and \(g_m=d_m\ge2\), some \(g_i=0\) for \(i<m\). Then \(e_i-e_{i+1}\) attains two by Lemma~\ref{lem:energy}. In rank one the last case cannot arise.
+\end{proof}
+For a minimum-only stream one tests membership before inserting the letter into a set. This takes expected constant time under the hashing assumption. The combined implementations retain the interval minimum so that the two expressions can be compared.
+
+\section{Dynamic determinant and complexity}
+Let \(D_j\) be the determinant of the leading \(j\times j\) section of the \emph{current} \(H\). Set \(D_0=1\) and \(D_{-1}=0\). Expanding the last row gives \(h_jD_{j-1}\) from the diagonal. For \(j\ge2\) the off-diagonal entry \(-1\) has negative cofactor sign. Its minor has a single \(-1\) at the bottom of its last column, giving \(-D_{j-2}\). Thus \(D_j=h_jD_{j-1}-D_{j-2}\) for \(j\ge1\), including \(D_1=h_1\), and
+\[
+ T(h)=\begin{pmatrix}h&-1\\1&0\end{pmatrix},
+ \qquad
+ \binom{D_m}{D_{m-1}}=T(h_m)\cdots T(h_1)\binom10 .
+\]
+By unimodularity \(D_m=\det G\), the squared covolume.
+
+\paragraph{Ordered products.}
+A fresh continuant scan needs \(\Theta(m)\) arithmetic operations and two rolling values. An early edit may invalidate almost the entire scan. For example, appending \(a_2\) to \(m\ge2\) distinct letters \(a_1\ldots a_m\) changes \(h_1\) and \(h_m\), so even \(D_1\) must be updated. On an all-distinct stream, scanning the diagonal anew at every step costs \(\Theta(n^2)\) in total. The dynamic word problem \cite{dynamic} similarly asks for an ordered product after point substitutions. Its fixed finite monoids differ from the unbounded integer matrices here. We use only associativity and an identity, with exact integer operations charged separately.
+
+Summarize an interval by its reverse product and its least diagonal value. Empty intervals have summary \((I_2,\none)\). To join left \((P,s)\) and right \((Q,t)\), return \((QP,\min^*(s,t))\), where \(\min^*\) ignores an absent value and returns absence when both are absent. The left interval acts first on the column vector. This join is associative with the empty summary as unit, so every binary grouping has the same result.
+
+\newpage
+\paragraph{Tree invariant.}
+A perfect binary tree of capacity \(C\), a power of two, holds the diagonal in its first \(m\) leaves. The leaf for \(h\) has summary \((T(h),h)\). All unused leaves have the empty summary. Each parent stores the join of its two child summaries. A point edit descends into one child at each step. Induction back up that path restores the interval specification, since every untouched sibling remains valid. To extend a full tree, rebuild its occupied leaves on the left and a cleared copy on the right, with summaries recomputed bottom up. Joining them doubles capacity while preserving the old summary. Insert the new terminal entry at the first free leaf.
+
+\begin{proposition}[All prefixes]\label{prop:all}
+Start with the empty dictionary and one vacant leaf. Fold the updates of Theorem~\ref{thm:append} over the first \(k\) letters \(v\) of any finite word, taking the entire word if \(k\) exceeds its length. The root product has upper-left entry \(\det G(v)\). The root minimum is absent for the empty prefix. Otherwise it is a value \(q\) such that
+\[
+ (\forall x\in\Z^{|\supp(v)|}\setminus\{0\},\ q\le x^TG(v)x)
+ \quad\text{and}\quad
+ (\exists x\ne 0,\ x^TG(v)x=q).
+\]
+\end{proposition}
+\begin{proof}
+Induct on the prefix. Initially the root gives the identity and no minimum. The dictionary has exactly the support as keys and returns the column heights at those keys. Theorem~\ref{thm:append} preserves this property, and the tree invariant makes the occupied leaves exactly the transformed diagonal. The continuant identity and Theorem~\ref{thm:min} now give the two claims.
+\end{proof}
+
+\paragraph{Arithmetic cost.}
+Charge one unit per constructed tree node, including a fixed-size summary calculation and capacity bookkeeping. An edit constructs \(\log_2 C+1\) nodes. A doubling builds \(4C-1\) nodes before the insertion, at most four per added slot. Starting at capacity one, the final capacity after \(n\) appends at final rank \(m\) is at most \(2m+1\). Summing at most \(2n\) edit paths and all doublings bounds the total node constructions, excluding initialization, by
+\[
+ 2n\bigl(\lfloor\log_2(2m+1)\rfloor+1\bigr)+8m .
+\]
+The final tree has \(2C-1\le4m+1\) nodes. The Lean result \code{State.run_cost} proves both bounds. In the arithmetic model, each node costs a bounded number of exact integer operations. With expected constant-time dictionary access and linear dictionary space, the total expected cost is \(O(n\log(m+1))\) for nonempty input, with \(O(m)\) integer cells and label slots if only the current state is kept. The root gives constant-cost queries. The total tree bound gives amortized \(O(\log(m+1))\) work per symbol even when a single doubling costs \(\Theta(m)\). For a fixed preallocation \(C\ge m\), initialization and space cost \(O(C)\), with \(O(\log(C+1))\) tree work per update. Hashing, memory management, serialization and the bit cost of large integers lie outside the formal node count.
+
+\newpage
+\section{Example and executable evidence}
+For the word \(\mathtt{abcabc}\), the first three steps introduce letters. The fourth moves the height of \(a\) from zero to three. Moving \(b\) from one to three then lowers the first diagonal entry. At the last step one more incidence is added, yet the determinant falls from \(13\) to \(10\).
+\begin{center}
+\begin{tabular}{lrrr}\toprule
+Prefix&Diagonal&Determinant&Squared minimum\\\midrule
+a&(1)&1&1\\
+ab&(3,1)&2&1\\
+abc&(3,3,1)&5&1\\
+abca&(3,3,2)&13&2\\
+abcab&(2,3,3)&13&2\\
+abcabc&(2,2,4)&10&2\\\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Archived controls.}
+The Python module \code{online_word_lattice.py} uses an array tree and a separate list of diagonal values. Its independent verifier builds the binary relation by inspecting positions, forms the dense Gram, computes its determinant by the Leibniz formula and obtains each diagonal value by evaluating the corresponding basis vector. To check the minimum and all norm-two roots, it enumerates integer vectors with Euclidean square at most \(\max(2,B)\), where \(B\) is a unit-vector upper bound. This suffices since \(G\succeq I_m\). The empty word is checked separately.
+\begin{center}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Check & Count\\
+\midrule
+Displayed rows & 6\\
+Words over three letters, lengths \(0\)--\(6\) & 1,093\\
+Nonempty prefix instances, counting repetitions & 6,015\\
+Distinct ordered dense Grams of these prefixes & 21\\
+Distinct named congruence classes & 152\\
+Fixed-frame checks including degrees and paired Grams & 1,093\\
+Additional rank-five stream checks at capacities 1 and 8 & 22\\
+\bottomrule
+\end{tabular}
+\end{center}
+The fixed-frame controls compare the explicit relation, reconstructed adjacency, both Grams, reversal and named signatures. They also check the outgoing collision, the support example and the level-three distinction in Section~3.
+
+\paragraph{New controls.}
+We independently tested the last-letter rule against dense minima on all \(21{,}844\) nonempty words over four letters of lengths one through seven. Three longer histories include delayed repeats, immediate repeats, descending returns, interleaved discoveries and a deterministic mix. Their \(222\) prefixes at three initial capacity requests (\(1,3,33\)) give \(666\) checks. Growth occurs at ranks \(2,3,5,9,17,33\). Fraction-free elimination supplies dense determinants. Testing units and signed pairs supplies a witness of squared norm at most two in every case, which excludes any omitted improvement. We also check all stored heights, all interval products and minima, and unused leaves. Both scripts passed in this revision.
+\begin{verbatim}
+python3 -B verify_word_lattice.py
+python3 -B verify_growth.py
+\end{verbatim}
+
+\newpage
+\section{Optional-factor interpretation}
+The geometric results require only the word relation. For their original motivation fix a finite ordinary label frame \(V\) and one connector. In the balanced model of \cite{foundations}, a state \((S,T,E,p)\) has left sinks \(S\subseteq V\), right sources \(T\subseteq V\), stored edges \(E\subseteq V\times V\) and a shared pass-through flag \(p\in\{0,1\}\). An identity token \(I\) is exposed on both sides exactly when \(p=1\). The ordinary interfaces may be independent of the stored edges. The rule is
+\[
+ (S,T,E,p)(U,W,F,q)=(S\cup pU,\ W\cup qT,\ E\cup F\cup(T\times U),\ pq),
+\]
+where \(pU\) is \(U\) or \(\varnothing\) according as \(p=1\) or \(0\), and similarly for \(qT\). The term \(C(a)\) has state \((\{a\},\{a\},\varnothing,0)\), so \(C(a)C(b)\) exposes only \(a\) on the left and \(b\) on the right. The optional factor \(C(a)+I\) sets the flag to one, so two such factors expose both labels on each side~\cite{cxl,cxli}.
+
+Restrict to \((S,S,E,1)\) with \(E\subseteq S\times S\) and abbreviate this state by \((S,E)\). Then
+\[
+ (S,E)\cdot(T,F)=(S\cup T,E\cup F\cup(S\times T)).
+\]
+This stays in the restricted family. For three factors either parenthesization gives the union of the supports, all internal edges and the three cross-products from earlier to later supports. Thus the product is associative. The unit \((\varnothing,\varnothing)\) represents the balanced ordinary state \(C(I)\), distinct from the literal token \(I\). Multiplying by the singleton \((\{a\},\varnothing)\) adds exactly \(S\times\{a\}\) to the edges. Induction identifies products of singletons with support and strict scattered pairs, including loops. Equality of these named states is precisely level-two Simon congruence. Lean verifies this restricted monoid and interpretation. The general balanced rule supplies context.
+
+\section{Verification, limitations and provenance}
+The \href{https://github.com/kummahiih/online-word-lattice-lean}{companion repository} pins Lean~4.34.0 and Mathlib. Word positions and matrix indices in Lean start at zero. The alphabet has decidable equality and a hash function, with no bound on its size.
+
+\code{WordLattice.all_prefixes} connects the executable fold to the position-defined incidence Gram for every list and every natural prefix length. The executable state holds a hash map and a summary tree. The result \code{WordLattice.append_minimum} gives Corollary~\ref{cor:last}. The example queries, including the empty prefix, are evaluated in \code{WordLattice.State.example_rows}. A claim-by-claim index in the repository also covers the integral root-block spans, the two scans, the node counts and the restricted product.
+
+The Python tests give finite evidence for a separate implementation. A formal refinement from its mutable arrays to the Lean tree, costs of actual hash tables, and bit-complexity bounds remain open. Other questions include online successive minima and higher Simon levels. Kernel replay and an audit of every project theorem are separate checks. The audit allows only \code{propext}, \code{Classical.choice} and \code{Quot.sound}. The target for a future independent certXiv replay is TCB-0. No such award is claimed.
+
+\newpage
+\paragraph{Version history and sources.}
+The \href{https://zenodo.org/records/24938394}{first preprint} appeared on 7 December 2026. \href{https://doi.org/10.5281/zenodo.24966040}{Zenodo v2} followed on 8 December. The certXiv v1 review used the \href{https://github.com/kummahiih/online-word-lattice-verification/tree/12176421c3aeacb88e15caa2dc78312989166fd1}{earlier verifier}. Zenodo v3 and certXiv v2 share a PDF. The latter earned TCB-2 for the \href{https://github.com/kummahiih/online-word-lattice-verification/tree/da1286352aacd66cb896fe2a86dc48ab40957958}{Python replay at \code{da1286352aac}}. The present revision starts from the \href{https://github.com/kummahiih/python-lattice-filtration-equations/blob/ac72f8572cce6e0aebb985dfd37b4bb2793d5b71/paper/online-word-lattices-v3.tex}{pinned preprint source at \code{ac72f8572cce}} and preserves that verified implementation and checker alongside the additional tests.
+
+We checked the chapters and source code \cite{foundations,cxl,cxli,signaturecode} at commit \href{https://github.com/kummahiih/python-lattice-filtration-equations/tree/18c7b6448d0f23710b1cfba343fd1c55dce3b1e6}{\code{18c7b6448d0f}}. Chapter CXL, Sections~7--9, treats static successive minima, the determinant and inverse applications, and recognition of optional products. Chapter CXLI, Section~4, states the paired-Gram criterion. The \href{https://github.com/kummahiih/python-lattice-filtration-equations/blob/18c7b6448d0f23710b1cfba343fd1c55dce3b1e6/src/lattice_filtration_equations/online_word_lattice.py}{online module} there agrees byte for byte with the TCB-2 snapshot.
+
+\paragraph{AI assistance.}
+Pauli Rikula directed the mathematical investigation. OpenAI ChatGPT assisted with exploration, proofs, prose, code and tests in earlier versions. For this revision OpenAI tools also developed the Lean formalization, revised the manuscript, checked source references and ran verification commands. The author remains responsible for the claims. AI assistance and automated checks do not constitute human peer review.
+
+\begingroup\small
+\begin{thebibliography}{9}
+\bibitem{ukkonen} E. Ukkonen, On-line construction of suffix trees, Algorithmica 14 (1995), 249--260. \url{https://doi.org/10.1007/BF01206331}.
+\bibitem{simon} P. Gawrychowski, M. Kosche, T. Ko{\ss}, F. Manea, S. Siemer, Efficiently testing Simon's congruence, STACS 2021, LIPIcs 187, 34:1--34:18. \url{https://doi.org/10.4230/LIPIcs.STACS.2021.34}.
+\bibitem{minmax} Y. Khiar, E. Mainar, E. Royo-Amondarain, Factorizations and accurate computations with min and max matrices, Symmetry 17 (2025), 684. \url{https://doi.org/10.3390/sym17050684}.
+\bibitem{ryser} H. J. Ryser, Combinatorial properties of matrices of zeros and ones, Canadian Journal of Mathematics 9 (1957), 371--377. \url{https://doi.org/10.4153/CJM-1957-044-3}.
+\bibitem{dynamic} G. S. Frandsen, P. B. Miltersen, S. Skyum, Dynamic word problems, Journal of the ACM 44(2) (1997), 257--271. \url{https://doi.org/10.1145/256303.256309}.
+\bibitem{foundations} P. Rikula, python-lattice-filtration-equations, Chapter XXII, Categorical foundations of the actual category algebra, Section 2. \href{https://github.com/kummahiih/python-lattice-filtration-equations/blob/18c7b6448d0f23710b1cfba343fd1c55dce3b1e6/doc/categorical-foundations.md#L42-L71}{Pinned chapter} (2026).
+\bibitem{cxl} P. Rikula, python-lattice-filtration-equations, Chapter CXL, Optional-factor products and their lattice invariants, Sections 1, 5, 7--9. \href{https://github.com/kummahiih/python-lattice-filtration-equations/blob/18c7b6448d0f23710b1cfba343fd1c55dce3b1e6/doc/optional-factor-lattices.md}{Pinned chapter} (2026).
+\bibitem{cxli} P. Rikula, python-lattice-filtration-equations, Chapter CXLI, Efficiently testing Simon's congruence with the lattice API, Sections 2--4. \href{https://github.com/kummahiih/python-lattice-filtration-equations/blob/18c7b6448d0f23710b1cfba343fd1c55dce3b1e6/doc/simon-congruence.md#L40-L199}{Pinned chapter} (2026).
+\bibitem{signaturecode} P. Rikula, \texttt{degree\_signature} in \texttt{optional\_factor\_examples.py}, lines 116--133. \href{https://github.com/kummahiih/python-lattice-filtration-equations/blob/18c7b6448d0f23710b1cfba343fd1c55dce3b1e6/src/lattice_filtration_equations/optional_factor_examples.py#L116-L133}{Source} (2026).
+\end{thebibliography}
+\endgroup
+\end{document}
